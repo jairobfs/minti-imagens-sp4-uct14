@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FDG-PET Neon: Visualização Interativa</title>
+    <!-- Carregamento do Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Variáveis CSS para a Estética Neon */
+        :root {
+            --color-neon-primary: #00ffcc; /* Ciano Neon para texto/bordas */
+            --color-neon-accent: #ff33aa; /* Magenta Neon para destaques */
+            --color-neon-bg: #0A0A1F; /* Fundo Profundo */
+            --color-fdg-uptake: #ff6600; /* Laranja Vívido para Captação (Hot Spot) */
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+
+        /* Keyframes para Animação de Fundo (Simula uma Rede/Grid Pulsante) */
+        @keyframes subtle-glow {
+            0% { box-shadow: 0 0 10px rgba(0, 255, 204, 0.2); }
+            50% { box-shadow: 0 0 20px rgba(0, 255, 204, 0.4); }
+            100% { box-shadow: 0 0 10px rgba(0, 255, 204, 0.2); }
+        }
+
+        /* Keyframes para Animação do Foco FDG */
+        @keyframes uptake-pulse {
+            0% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.9; }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-neon-bg);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--color-neon-primary);
+        }
+
+        /* Container Principal com Sombra Neon */
+        #app {
+            background-color: rgba(10, 10, 31, 0.9);
+            animation: subtle-glow 8s infinite alternate;
+        }
+
+        /* Títulos e Textos Primários */
+        .neon-title {
+            color: var(--color-neon-primary);
+            text-shadow: 0 0 5px var(--color-neon-primary), 0 0 10px var(--color-neon-primary);
+        }
+        
+        /* Botões de Navegação (Guias) */
+        .tab-button {
+            border: 1px solid transparent;
+            font-weight: 500;
+            color: var(--color-neon-primary);
+            background-color: rgba(0, 255, 204, 0.05);
+            transition: all 0.3s ease;
+        }
+        .tab-button:hover {
+            box-shadow: 0 0 10px rgba(0, 255, 204, 0.5);
+        }
+        .tab-button.active-tab {
+            background-color: var(--color-neon-primary);
+            color: var(--color-neon-bg);
+            font-weight: 700;
+            text-shadow: none;
+            box-shadow: 0 0 15px var(--color-neon-primary);
+        }
+
+        /* Achados e Destaques */
+        .diagnosis-box {
+            background-color: rgba(255, 51, 170, 0.1);
+            border-left: 4px solid var(--color-neon-accent);
+            box-shadow: 0 0 10px rgba(255, 51, 170, 0.3);
+            color: white;
+            min-height: 5rem; /* Altura mínima para não colapsar */
+        }
+
+        /* Detalhe Aprofundado (Novo Painel) */
+        #detail-box {
+            background-color: rgba(0, 255, 204, 0.1);
+            border-left: 4px solid var(--color-neon-primary);
+            box-shadow: 0 0 10px rgba(0, 255, 204, 0.3);
+            color: var(--color-neon-primary);
+        }
+        
+        /* Estilo base para SVG (Traços Finos) */
+        .anatomical-structure {
+            fill: #333344; /* Azul escuro/cinza para estrutura */
+            stroke: #00ffcc; /* Traço fino neon */
+            stroke-width: 0.5;
+            cursor: pointer; /* Indica que é clicável */
+        }
+        .anatomical-structure:hover {
+             fill: #555566;
+        }
+
+        /* Captação FDG - Glow Intenso + Animação */
+        .fdg-uptake {
+            fill: var(--color-fdg-uptake);
+            opacity: 0.9;
+            cursor: pointer; /* Indica que é clicável */
+            /* Múltiplas sombras para efeito neon/brilho */
+            filter: drop-shadow(0 0 5px var(--color-fdg-uptake)) drop-shadow(0 0 15px rgba(255, 102, 0, 0.5));
+            transition: all 0.3s ease;
+            animation: uptake-pulse 2s infinite alternate; /* Animação de pulso */
+        }
+
+        .fdg-uptake:hover {
+            fill: var(--color-neon-accent);
+            opacity: 1;
+            filter: drop-shadow(0 0 8px var(--color-neon-accent)) drop-shadow(0 0 20px rgba(255, 51, 170, 0.8));
+        }
+
+        /* Estilo do Tooltip Neon */
+        #neon-tooltip {
+            position: absolute;
+            z-index: 1000;
+            padding: 8px 12px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid var(--color-neon-primary);
+            color: var(--color-neon-primary);
+            font-size: 12px;
+            border-radius: 4px;
+            pointer-events: none; /* Crucial para não bloquear eventos de mouse */
+            box-shadow: 0 0 10px var(--color-neon-primary);
+            display: none;
+            text-shadow: 0 0 3px var(--color-neon-primary);
+            max-width: 250px;
+        }
+        
+        /* Ajuste de harmonia de cores para o texto */
+        .text-detail {
+            color: #ccc; /* Cor clara para detalhes */
+        }
+        /* Cor de destaque para detalhes específicos */
+        .detail-highlight {
+            color: var(--color-neon-accent);
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Tooltip Elemento (Invisível por padrão) -->
+    <div id="neon-tooltip"></div>
+
+    <!-- Container Principal do Aplicativo -->
+    <div id="app" class="w-full max-w-5xl rounded-2xl p-6 md:p-10 border border-gray-900">
+
+        <h1 class="text-3xl font-extrabold mb-2 neon-title">FDG-PET em Infecções</h1>
+        <p class="text-gray-400 mb-6 border-b pb-4 border-gray-700"></p>
+
+        <!-- Layout Flexível: Navegação (mobile: topo, desktop: lado) e Conteúdo -->
+        <div class="flex flex-col md:flex-row gap-8">
+
+            <!-- Painel de Navegação/Guias -->
+            <div class="md:w-1/3 flex flex-col space-y-3 p-2 bg-gray-900 rounded-xl shadow-inner h-fit order-2 md:order-1 border border-gray-700">
+                <!-- Botões das Guias (Estilo ativo será aplicado pelo JS) -->
+                <button data-target="osteomielite" class="tab-button active-tab w-full text-left p-3 rounded-xl transition duration-200 focus:outline-none">
+                    Osteomielite Vertebral
+                </button>
+                <button data-target="protese" class="tab-button w-full text-left p-3 rounded-xl transition duration-200">
+                    Prótese de Quadril Infectada
+                </button>
+                <button data-target="pediabetico" class="tab-button w-full text-left p-3 rounded-xl transition duration-200">
+                    Pé Diabético (Fusão PET/RM)
+                </button>
+                <button data-target="foi" class="tab-button w-full text-left p-3 rounded-xl transition duration-200">
+                    Febre de Origem Indeterminada (FOI)
+                </button>
+                <button data-target="tuberculose" class="tab-button w-full text-left p-3 rounded-xl transition duration-200">
+                    Resposta à Terapia
+                </button>
+            </div>
+
+            <!-- Painel de Conteúdo (Visualização e Texto) -->
+            <div id="content-panel" class="md:w-2/3 order-1 md:order-2">
+
+                <!-- 1. Osteomielite Vertebral -->
+                <div id="osteomielite" class="tab-content">
+                    <h2 class="text-2xl font-bold text-red-400 mb-4">FDG-PET na Osteomielite Vertebral</h2>
+                    <!-- Descrição Geral Visível por Padrão -->
+                    <div class="p-4 diagnosis-box rounded-xl shadow-md mb-4">
+                        <h3 class="text-lg font-bold text-red-400 mb-1"></h3>
+                        <p class="text-xl font-extrabold text-white">Focos hipermetabólicos intensos e adjacentes – <span class="neon-title" style="color: var(--color-neon-accent); text-shadow: 0 0 5px var(--color-neon-accent);">Osteomielite Vertebral</span>.</p>
+                    </div>
+
+                    <!-- SVG Ilustração: Captação em 2 corpos vertebrais adjacentes -->
+                    <div class="bg-gray-900 p-4 rounded-xl pb-6 md:pb-10 flex justify-center border border-gray-700">
+                        <svg width="100%" height="200" viewBox="0 0 150 200" class="max-h-64 svg-container">
+                            <!-- Fundo - Medula Espinhal (Eixo) -->
+                            <rect x="50" y="0" width="50" height="200" fill="#222233" data-tooltip="Eixo Central: Representação da Coluna e Medula."
+                                onclick="updateDetail('Eixo Central (Coluna):', 'A coluna vertebral é a estrutura anatômica principal. A detecção precoce de infecção é vital para evitar colapso e sequelas neurológicas. Utilize o clique para identificar patologias específicas.')" />
+                            <!-- Vértebras (Estruturas Normais) -->
+                            <rect x="30" y="20" width="90" height="20" rx="3" class="anatomical-structure" data-tooltip="Corpo Vertebral Normal (Baixa Captação Fisiológica)"
+                                onclick="updateDetail('Vértebra Torácica Normal:', 'Em condições normais ou assépticas, a captação de FDG aqui é mínima. A manutenção dessa baixa captação exclui a osteomielite.')" />
+                            <rect x="30" y="45" width="90" height="20" rx="3" class="anatomical-structure" data-tooltip="Corpo Vertebral Normal (Baixa Captação Fisiológica)"
+                                onclick="updateDetail('Vértebra Torácica Normal:', 'Em condições normais ou assépticas, a captação de FDG aqui é mínima. A manutenção dessa baixa captação exclui a osteomielite.')" />
+                            <!-- Focos de Captação Anormal -->
+                            <rect x="30" y="70" width="90" height="20" rx="3" class="anatomical-structure" data-tooltip="Vértebra Torácica"
+                                onclick="updateDetail('Vértebra T8 Infectada:', 'Captação hipermetabólica sugere invasão microbiana. O PET/CT é fundamental para confirmar a localização e extensão da destruição óssea.')" />
+                            <circle cx="75" cy="80" r="10" class="fdg-uptake" data-tooltip="Foco Hipermetabólico Intenso (Osteomielite)"
+                                onclick="updateDetail('Achado Patológico (T8):', 'O <span class=\'detail-highlight\'>hot spot</span> intenso indica glicólise elevada por células inflamatórias (leucócitos, macrófagos) ativados no processo infeccioso.')" />
+                            
+                            <rect x="30" y="95" width="90" height="20" rx="3" class="anatomical-structure" data-tooltip="Vértebra Torácica Adjacente"
+                                onclick="updateDetail('Vértebra T9 Infectada:', 'O envolvimento de corpos vertebrais adjacentes e do disco intervertebral (não desenhado) é o padrão mais comum na espondilodiscite/osteomielite.')" />
+                            <circle cx="75" cy="105" r="10" class="fdg-uptake" data-tooltip="Foco Hipermetabólico Contíguo (Sinal Clássico)"
+                                onclick="updateDetail('Achado Patológico (T9):', 'A captação no corpo vertebral contíguo reforça o diagnóstico de infecção discal (espondilodiscite) com osteomielite associada.')" />
+                            
+                            <rect x="30" y="120" width="90" height="20" rx="3" class="anatomical-structure" data-tooltip="Corpo Vertebral Normal"
+                                onclick="updateDetail('Vértebra Normal:', 'Sem captação anormal, confirmando que a patologia está localizada.')" />
+                            <text x="75" y="180" text-anchor="middle" font-size="10" fill="#999" class="text-detail">Corte Sagital Simulado</text>
+                        </svg>
+                    </div>
+
+                    <!-- Detalhe Aprofundado (Fixado após o Clique) -->
+                    <div id="detail-box" class="p-4 rounded-xl shadow-md hidden">
+                        <h3 class="text-lg font-bold text-white mb-1">Análise Focal </h3>
+                        <p id="detail-text" class="text-base text-detail"></p>
+                    </div>
+                </div>
+
+                <!-- 2. Prótese de Quadril Infectada -->
+                <div id="protese" class="tab-content hidden">
+                    <h2 class="text-2xl font-bold text-yellow-400 mb-4">FDG-PET em Prótese de Quadril Infectada</h2>
+                     <!-- Descrição Geral Visível por Padrão -->
+                    <div class="p-4 diagnosis-box rounded-xl shadow-md mb-4">
+                        <h3 class="text-lg font-bold text-yellow-400 mb-1"></h3>
+                        <p class="text-xl font-extrabold text-white">Captação significativa e focal na interface osso-prótese – <span class="neon-title" style="color: var(--color-neon-accent); text-shadow: 0 0 5px var(--color-neon-accent);">Infecção Periprotética</span>.</p>
+                    </div>
+                    <!-- SVG Ilustração: Captação na interface osso-prótese -->
+                    <div class="bg-gray-900 p-4 rounded-xl pb-6 md:pb-10 flex justify-center border border-gray-700">
+                        <svg width="100%" height="200" viewBox="0 0 200 200" class="max-h-64 svg-container">
+                            <!-- Pelve (Estilizada) -->
+                            <path d="M 50 100 C 50 70, 100 50, 150 70 L 150 100 C 120 120, 80 120, 50 100 Z" class="anatomical-structure" data-tooltip="Osso Pélvico (Acetábulo)" 
+                                onclick="updateDetail('Acetábulo:', 'Estrutura óssea que suporta o componente acetabular da prótese. O rastreamento deve procurar por captação nessa interface.')" />
+                            <!-- Fêmur (Osso) -->
+                            <rect x="75" y="100" width="50" height="100" rx="5" class="anatomical-structure" data-tooltip="Fêmur Proximal" 
+                                onclick="updateDetail('Fêmur:', 'O osso circundante. O aumento difuso de FDG pode ocorrer assépticamente por anos, mas o foco é diagnóstico de infecção.')" />
+                            <!-- Prótese (Metal) -->
+                            <rect x="85" y="110" width="30" height="80" fill="#666666" stroke="#aaaaaa" stroke-width="1" data-tooltip="Componente da Haste Protética (Sem artefatos de metal no PET)" 
+                                onclick="updateDetail('Haste Protética:', 'Feita de metal, a prótese não capta FDG. O PET é superior à RM/TC aqui, pois não sofre artefatos metálicos.')" />
+                            <!-- Head of Prosthesis (Captação) -->
+                            <circle cx="100" cy="95" r="10" fill="#666666" stroke="#aaaaaa" stroke-width="1" data-tooltip="Componente da Cabeça Protética" 
+                                onclick="updateDetail('Cabeça Protética:', 'Componente da articulação. A captação de FDG circundando é sinal de inflamação/infecção.')" />
+                            <!-- Foco na Interface (Infecção) -->
+                            <circle cx="100" cy="115" r="12" class="fdg-uptake" data-tooltip="Captação Intensa na Interface Osso-Prótese (Infecção Periprotética)" 
+                                onclick="updateDetail('Foco Infeccioso:', 'Captação focal entre o cimento/osso e a haste é o achado <span class=\'detail-highlight\'>patognomônico</span>, indicando a presença de biofilme bacteriano ou infecção.')" />
+                            <text x="100" y="185" text-anchor="middle" font-size="10" fill="#999" class="text-detail">Prótese de Quadril (Vista Frontal)</text>
+                        </svg>
+                    </div>
+                     <!-- Detalhe Aprofundado (Fixado após o Clique) -->
+                    <div id="detail-box-protese" class="p-4 rounded-xl shadow-md hidden">
+                        <h3 class="text-lg font-bold text-white mb-1">Análise Focal </h3>
+                        <p id="detail-text-protese" class="text-base text-detail"></p>
+                    </div>
+                </div>
+
+                <!-- 3. Fusão PET/RM em Pé Diabético (INTERATIVO COM CLIQUE) -->
+                <div id="pediabetico" class="tab-content hidden">
+                    <h2 class="text-2xl font-bold text-green-400 mb-4">Pé Diabético: Osteomielite vs. Celulite</h2>
+                    <!-- Descrição Geral Visível por Padrão -->
+                    <div class="p-4 diagnosis-box rounded-xl shadow-md mb-4">
+                        <h3 class="text-lg font-bold text-green-400 mb-1"></h3>
+                        <p class="text-xl font-extrabold text-white">Diferenciação metabólica entre infecção óssea e tecido mole — <span class="neon-title" style="color: var(--color-neon-accent); text-shadow: 0 0 5px var(--color-neon-accent);">Diagnóstico Essencial</span>.</p>
+                    </div>
+                    
+                    <div class="bg-gray-900 p-4 rounded-xl pb-6 md:pb-10 flex justify-center border border-gray-700">
+                        <!-- SVG Ilustração: Tálus + Planta do Pé (Interativo) -->
+                        <svg width="100%" height="200" viewBox="0 0 250 200" class="max-h-64 svg-container">
+                            <!-- Desenho Estilizado do Pé/Tornozelo (Estrutura Cinza) -->
+                            <path d="M 50 150 L 200 150 L 220 130 L 210 100 L 190 70 L 150 50 L 100 70 L 80 100 Z" class="anatomical-structure" data-tooltip="Contorno Geral do Pé e Tornozelo"
+                                onclick="updateDetail('Anatomia do Pé:', 'Estrutura complexa, frequentemente afetada por neuropatia e infecções em pacientes diabéticos. Clique nos focos para detalhar.')" />
+                            <rect x="110" y="55" width="40" height="20" rx="5" class="anatomical-structure" fill="#444455" data-tooltip="Tíbia/Fíbula (Estruturas Proximais)"
+                                onclick="updateDetail('Ossos Proximais:', 'As captações mais altas geralmente ocorrem em ossos distais (pés/tornozelo), mas a infecção pode se estender proximalmente.')" />
+
+                            <!-- 1. Captação Óssea (Tálus) - OSTEOMIELITE -->
+                            <circle id="uptake-bone" cx="125" cy="85" r="15" 
+                                class="fdg-uptake interactable-uptake" 
+                                data-tooltip="Foco Ósseo (Tálus): Captação no Osso Tarsal (Alta Suspeita de Osteomielite)"
+                                onclick="updateDetail('Osteomielite no Tálus:', 'Captação focal intensa no osso, sugerindo invasão bacteriana. É crucial para o planejamento da antibioticoterapia e possível desbridamento.')" 
+                                onmouseover="showTooltip(event)" 
+                                onmouseout="hideTooltip()" />
+
+                            <!-- 2. Captação Tecido Mole (Plantar) - CELULITE -->
+                            <rect id="uptake-soft" x="120" y="160" width="80" height="20" rx="5" 
+                                class="fdg-uptake interactable-uptake" 
+                                data-tooltip="Captação em Tecido Mole: Hipermetabolismo Superficial na Planta do Pé (Celulite)"
+                                onclick="updateDetail('Celulite (Tecido Mole):', 'Captação mais difusa e superficial. O FDG-PET tem alta sensibilidade para diferenciar a infecção de partes moles da osteoartropatia de Charcot.')" 
+                                onmouseover="showTooltip(event)" 
+                                onmouseout="hideTooltip()" />
+
+                            <text x="125" y="195" text-anchor="middle" font-size="10" fill="#999" class="text-detail">Fusão PET/RM Simulado - Focos Clicáveis</text>
+                        </svg>
+                    </div>
+                    <!-- Detalhe Aprofundado (Fixado após o Clique) -->
+                    <div id="detail-box-pediabetico" class="p-4 rounded-xl shadow-md hidden">
+                        <h3 class="text-lg font-bold text-white mb-1">Análise Focal </h3>
+                        <p id="detail-text-pediabetico" class="text-base text-detail"></p>
+                    </div>
+                </div>
+
+                <!-- 4. FDG-PET em FOI -->
+                <div id="foi" class="tab-content hidden">
+                    <h2 class="text-2xl font-bold text-purple-400 mb-4">FDG-PET em FOI (Febre de Origem Indeterminada)</h2>
+                    <!-- Descrição Geral Visível por Padrão -->
+                    <div class="p-4 diagnosis-box rounded-xl shadow-md mb-4">
+                        <h3 class="text-lg font-bold text-purple-400 mb-1"></h3>
+                        <p class="text-xl font-extrabold text-white">Captação focal em região não-fisiológica – <span class="neon-title" style="color: var(--color-neon-accent); text-shadow: 0 0 5px var(--color-neon-accent);">Direciona a Investigação da FOI</span>.</p>
+                    </div>
+                    <!-- SVG Ilustração: Captação na Janela Aortopulmonar -->
+                    <div class="bg-gray-900 p-4 rounded-xl pb-6 md:pb-10 flex justify-center border border-gray-700">
+                        <svg width="100%" height="200" viewBox="0 0 150 200" class="max-h-64 svg-container">
+                            <!-- Tronco/Pulmões (Estilizado) -->
+                            <rect x="25" y="20" width="100" height="150" rx="10" class="anatomical-structure" fill="#222233" data-tooltip="Contorno Torácico e Pulmonar" 
+                                onclick="updateDetail('Região Torácica:', 'Local comum para buscar focos infecciosos, como linfonodos ou focos pulmonares, que podem ser a causa da FOI.')" />
+                            <!-- Coração/Grandes Vasos (Central) -->
+                            <rect x="50" y="60" width="50" height="40" fill="#444455" data-tooltip="Grandes Vasos e Mediastino Central" 
+                                onclick="updateDetail('Mediastino:', 'A captação fisiológica no coração e grandes vasos pode complicar a análise, mas focos adjacentes, como abscessos, são cruciais.')" />
+                            <!-- Aorta (Arco) -->
+                            <path d="M 100 65 Q 110 40, 95 30" fill="none" stroke="#666666" stroke-width="2" data-tooltip="Arco Aórtico" 
+                                onclick="updateDetail('Arco Aórtico:', 'Em casos de aortite infecciosa ou inflamatória (ex: vasculite), o PET pode mostrar captação em 'trilho de trem' nas paredes dos vasos.')" />
+                            <!-- Foco na Janela Aortopulmonar (AP Window) -->
+                            <circle cx="105" cy="45" r="8" class="fdg-uptake" data-tooltip="Foco Infeccioso/Inflamatório na Janela Aortopulmonar (Achado que define a causa da FOI)" 
+                                onclick="updateDetail('Foco na Janela AP:', 'Foco hipermetabólico que levou à drenagem. A capacidade do FDG-PET de localizar focos pequenos e profundos é o que o torna valioso na FOI.')" />
+                            <text x="75" y="185" text-anchor="middle" font-size="10" fill="#999" class="text-detail">Torso Simulado - Janela Aortopulmonar</text>
+                        </svg>
+                    </div>
+                     <!-- Detalhe Aprofundado (Fixado após o Clique) -->
+                    <div id="detail-box-foi" class="p-4 rounded-xl shadow-md hidden">
+                        <h3 class="text-lg font-bold text-white mb-1">Análise Focal </h3>
+                        <p id="detail-text-foi" class="text-base text-detail"></p>
+                    </div>
+                </div>
+
+                <!-- 5. Resposta à Terapia na Tuberculose (Comparação) -->
+                <div id="tuberculose" class="tab-content hidden">
+                    <h2 class="text-2xl font-bold text-indigo-400 mb-4">FDG-PET: Monitoramento da Resposta Terapêutica</h2>
+                    <!-- Descrição Geral Visível por Padrão -->
+                    <div class="p-4 diagnosis-box rounded-xl shadow-md mb-4">
+                        <h3 class="text-lg font-bold text-indigo-400 mb-1"></h3>
+                        <p class="text-xl font-extrabold text-white">Redução drástica do hipermetabolismo – <span class="neon-title" style="color: var(--color-neon-accent); text-shadow: 0 0 5px var(--color-neon-accent);">Resposta Terapêutica Satisfatória</span>.</p>
+                    </div>
+                    <!-- SVG Ilustração: Comparação Pré/Pós Tratamento -->
+                    <div class="bg-gray-900 p-4 rounded-xl pb-6 md:pb-10 flex justify-center border border-gray-700">
+                        <svg width="100%" height="200" viewBox="0 0 300 200" class="max-h-64 svg-container">
+                            <!-- Painel PRÉ-TRATAMENTO (Captação Ativa) -->
+                            <text x="75" y="15" text-anchor="middle" font-size="12" font-weight="bold" fill="var(--color-neon-accent)">PRÉ-TRATAMENTO</text>
+                            <!-- Tronco/Pulmões Pré -->
+                            <rect x="25" y="25" width="100" height="150" rx="10" class="anatomical-structure" data-tooltip="Anatomia Torácica Pré-Tratamento" 
+                                onclick="updateDetail('Avaliação Basal:', 'Imagem de referência para quantificar a intensidade metabólica da doença ativa antes do início do tratamento.')" />
+                            <!-- Foco Tuberculose (Intenso) -->
+                            <circle cx="75" cy="50" r="15" class="fdg-uptake" data-tooltip="Doença Ativa: Captação de FDG Intensa (Ex: Tuberculose)" 
+                                onclick="updateDetail('Foco Ativo (Pré-TTO):', 'Intensa captação de FDG, refletindo alta atividade inflamatória e celular da tuberculose. O SUV (Standardized Uptake Value) é usado para medir essa intensidade.')"
+                                style="opacity: 1; filter: drop-shadow(0 0 8px var(--color-fdg-uptake)) drop-shadow(0 0 25px rgba(255, 102, 0, 0.8));"/>
+                            <text x="75" y="185" text-anchor="middle" font-size="10" fill="var(--color-neon-accent)">ATIVIDADE MÁXIMA</text>
+
+                            <!-- Divisor -->
+                            <line x1="150" y1="10" x2="150" y2="170" stroke="#333" stroke-dasharray="4 4" />
+
+                            <!-- Painel PÓS-TRATAMENTO (Captação Reduzida) -->
+                            <text x="225" y="15" text-anchor="middle" font-size="12" font-weight="bold" fill="var(--color-neon-primary)">PÓS-TRATAMENTO</text>
+                            <!-- Tronco/Pulmões Pós -->
+                            <rect x="175" y="25" width="100" height="150" rx="10" class="anatomical-structure" data-tooltip="Anatomia Torácica Pós-Tratamento" 
+                                onclick="updateDetail('Avaliação Pós-TTO:', 'Reavaliação para determinar a eficácia do tratamento antimicrobiano, geralmente após algumas semanas ou meses.')" />
+                            <!-- Foco Tuberculose (Reduzido) -->
+                            <circle cx="225" cy="50" r="8" class="fdg-uptake" data-tooltip="Resposta Terapêutica: Captação Significativamente Reduzida" 
+                                onclick="updateDetail('Foco Residual (Pós-TTO):', 'Redução de >50% na captação de FDG é critério de boa resposta metabólica. A captação residual baixa pode indicar fibrose ou inflamação crônica não-ativa.')"
+                                style="opacity: 0.2; filter: drop-shadow(0 0 3px var(--color-fdg-uptake));"/>
+                            <text x="225" y="185" text-anchor="middle" font-size="10" fill="var(--color-neon-primary)">RESOLUÇÃO METABÓLICA</text>
+                        </svg>
+                    </div>
+                     <!-- Detalhe Aprofundado (Fixado após o Clique) -->
+                    <div id="detail-box-tuberculose" class="p-4 rounded-xl shadow-md hidden">
+                        <h3 class="text-lg font-bold text-white mb-1">Análise Focal </h3>
+                        <p id="detail-text-tuberculose" class="text-base text-detail"></p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variável global para referenciar o tooltip
+        const neonTooltip = document.getElementById('neon-tooltip');
+
+        /**
+         * Funções do Tooltip (Descricao Rápida - Mouseover)
+         */
+        function showTooltip(event) {
+            const tooltipText = event.currentTarget.getAttribute('data-tooltip');
+            if (!tooltipText) return;
+
+            neonTooltip.innerHTML = tooltipText;
+            neonTooltip.style.display = 'block';
+            
+            // Posicionamento do Tooltip
+            let x = event.pageX + 15;
+            let y = event.pageY + 15;
+
+            // Ajusta se estiver muito próximo da borda
+            if (x + neonTooltip.offsetWidth > window.innerWidth - 20) {
+                x = event.pageX - neonTooltip.offsetWidth - 15;
+            }
+            if (y + neonTooltip.offsetHeight > window.innerHeight - 20) {
+                 y = event.pageY - neonTooltip.offsetHeight - 15;
+            }
+
+            neonTooltip.style.left = `${x}px`;
+            neonTooltip.style.top = `${y}px`;
+        }
+
+        function hideTooltip() {
+            neonTooltip.style.display = 'none';
+        }
+
+        /**
+         * Funções de Detalhe Aprofundado (Fixado - Clique)
+         */
+        function updateDetail(title, text) {
+            const currentTabId = document.querySelector('.tab-content:not(.hidden)').id;
+            const detailBox = document.getElementById(`detail-box-${currentTabId}`) || document.getElementById('detail-box');
+            const detailText = detailBox.querySelector('#detail-text') || detailBox.querySelector(`[id^="detail-text-"]`);
+
+            if (detailBox && detailText) {
+                detailBox.classList.remove('hidden');
+                detailText.innerHTML = `<span class="detail-highlight">${title}</span> ${text}`;
+            }
+        }
+
+        function initializeDetailBoxes() {
+            // Garante que cada aba tenha seu próprio ID para o Detail Box
+            const tabs = [
+                { id: 'osteomielite', boxId: 'detail-box', textId: 'detail-text' },
+                { id: 'protese', boxId: 'detail-box-protese', textId: 'detail-text-protese' },
+                { id: 'pediabetico', boxId: 'detail-box-pediabetico', textId: 'detail-text-pediabetico' },
+                { id: 'foi', boxId: 'detail-box-foi', textId: 'detail-text-foi' },
+                { id: 'tuberculose', boxId: 'detail-box-tuberculose', textId: 'detail-text-tuberculose' }
+            ];
+
+            tabs.forEach(tab => {
+                const box = document.getElementById(tab.boxId);
+                const content = document.getElementById(tab.id);
+                
+                if (content && !box) {
+                    // Cria o Detail Box se ele ainda não existir
+                    const newBox = document.createElement('div');
+                    newBox.id = tab.boxId;
+                    newBox.className = 'p-4 rounded-xl shadow-md hidden mt-4 md:mt-6';
+                    newBox.innerHTML = `
+                        <h3 class="text-lg font-bold text-white mb-1">Análise Focal </h3>
+                        <p id="${tab.textId}" class="text-base text-detail">Clique em um elemento da imagem para ver detalhes específicos e aprofundados.</p>
+                    `;
+                    content.appendChild(newBox);
+                    
+                    // Adiciona a classe CSS do Detail Box
+                    newBox.classList.add('p-4', 'rounded-xl', 'shadow-md');
+                    newBox.style.backgroundColor = 'rgba(0, 255, 204, 0.1)';
+                    newBox.style.borderLeft = '4px solid var(--color-neon-primary)';
+                    newBox.style.boxShadow = '0 0 10px rgba(0, 255, 204, 0.3)';
+                }
+            });
+        }
+
+        function resetDetailBox() {
+            const allDetailBoxes = document.querySelectorAll('[id^="detail-box"]');
+            allDetailBoxes.forEach(box => {
+                box.classList.add('hidden');
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeDetailBoxes();
+            
+            const tabButtons = document.querySelectorAll('.tab-button');
+            const tabContents = document.querySelectorAll('.tab-content');
+            
+            // Adiciona listeners de tooltip e clique a todos os elementos SVG com data-tooltip
+            const svgElements = document.querySelectorAll('.svg-container *[data-tooltip]');
+            svgElements.forEach(element => {
+                element.addEventListener('mouseover', showTooltip);
+                element.addEventListener('mouseout', hideTooltip);
+                // O clique agora chama o updateDetail que é global
+            });
+
+
+            function showTab(targetId) {
+                // Ao mudar de aba, limpa e esconde o box de detalhe
+                resetDetailBox();
+                neonTooltip.style.display = 'none';
+
+                // Esconde todos os conteúdos
+                tabContents.forEach(content => {
+                    content.classList.add('hidden');
+                });
+
+                // Mostra o conteúdo alvo
+                const targetContent = document.getElementById(targetId);
+                if (targetContent) {
+                    targetContent.classList.remove('hidden');
+                }
+
+                // Atualiza o estilo dos botões
+                tabButtons.forEach(button => {
+                    const isActive = button.getAttribute('data-target') === targetId;
+                    if (isActive) {
+                        button.classList.add('active-tab');
+                    } else {
+                        button.classList.remove('active-tab');
+                    }
+                });
+            }
+
+            // Adiciona listener de clique aos botões
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const targetId = button.getAttribute('data-target');
+                    showTab(targetId);
+                });
+            });
+
+            // Garante que a primeira guia esteja ativa ao carregar
+            showTab('osteomielite');
+        });
+    </script>
+</body>
+</html>
